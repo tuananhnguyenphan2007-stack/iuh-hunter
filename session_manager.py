@@ -23,7 +23,7 @@ SESSIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sessio
 
 
 class UserSession:
-    def __init__(self, session_id: str, device_id: str = "", api_url: str = "", default_webhook_url: str = ""):
+    def __init__(self, session_id: str, device_id: str = "", api_url: str = "", default_webhook_url: str = "", server_url: str = "http://localhost:5000"):
         self.session_id = session_id
         self.device_id = device_id
         self.config: Dict[str, Any] = {
@@ -33,7 +33,8 @@ class UserSession:
             "auto_register": True,
             "keywords": [],
             "ping_everyone": True,
-            "phpsessid": ""
+            "phpsessid": "",
+            "server_url": server_url
         }
         self.client = IUHClient()
         self.notifier = DiscordNotifier(webhook_url=default_webhook_url)
@@ -91,15 +92,26 @@ class UserSession:
 
 
 class SessionManager:
-    def __init__(self, api_url: str = "", default_webhook_url: str = "", discord_invite_url: str = "", lock_discord_webhook: bool = True):
+    def __init__(self, api_url: str = "", default_webhook_url: str = "", discord_invite_url: str = "", lock_discord_webhook: bool = True, server_url: str = ""):
         self.api_url = api_url.strip()
         self.default_webhook_url = default_webhook_url.strip()
         self.discord_invite_url = discord_invite_url.strip()
         self.lock_discord_webhook = lock_discord_webhook
+        self.server_url = server_url.strip() or os.environ.get("RENDER_EXTERNAL_URL", "").strip() or "http://localhost:5000"
         self.sessions: Dict[str, UserSession] = {}
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.load_sessions()
         self.start_keepalive_worker()
+
+    def set_server_url(self, url: str):
+        if not url:
+            return
+        cleaned = url.strip().rstrip("/")
+        with self.lock:
+            self.server_url = cleaned
+            for s in self.sessions.values():
+                s.config["server_url"] = cleaned
+                s.scanner.config["server_url"] = cleaned
 
     def set_api_url(self, url: str):
         self.api_url = url.strip()
@@ -126,7 +138,8 @@ class SessionManager:
                     session_id=session_id,
                     device_id=device_id,
                     api_url=self.api_url,
-                    default_webhook_url=self.default_webhook_url if self.lock_discord_webhook else ""
+                    default_webhook_url=self.default_webhook_url if self.lock_discord_webhook else "",
+                    server_url=self.server_url
                 )
                 self.sessions[session_id] = s
             else:
@@ -136,6 +149,9 @@ class SessionManager:
                 if self.lock_discord_webhook and self.default_webhook_url:
                     s.config["webhook_url"] = self.default_webhook_url
                     s.notifier.set_webhook_url(self.default_webhook_url)
+                if self.server_url:
+                    s.config["server_url"] = self.server_url
+                    s.scanner.config["server_url"] = self.server_url
             s.last_active = time.time()
             return s
 

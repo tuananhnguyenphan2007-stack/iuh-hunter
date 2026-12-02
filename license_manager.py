@@ -99,9 +99,10 @@ class LicenseManager:
                 "is_licensed": True,
                 "key": key,
                 "hwid": hwid,
-                "mssv": mssv or "ALL",
+                "mssv": "ALL",
                 "customer_name": "Admin Master",
                 "type": "Admin Master Key",
+                "plan_type": "Admin Master Key",
                 "expires_at": "2099-12-31",
                 "activated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "last_verified": time.time()

@@ -511,7 +511,7 @@ function updateLicenseUI(lic) {
     if (elements.licenseStatusPill) {
       elements.licenseStatusPill.classList.add('is-active');
       elements.licenseIcon.textContent = '👑';
-      elements.licenseStatusLabel.textContent = `PRO (${lic.plan_type || 'Active'})`;
+      elements.licenseStatusLabel.textContent = `PRO (${lic.plan_type || lic.type || 'Active'})`;
     }
     if (elements.lblLicenseState) {
       elements.lblLicenseState.textContent = '🟢 Bản quyền hợp lệ';
@@ -595,7 +595,8 @@ async function handleActivateLicense(e) {
                appState.userMssv ||
                (elements.inputMssv ? elements.inputMssv.value.trim() : '');
 
-  if (key !== 'IUH-ADMIN-VIP-2026' && !mssv) {
+  const isMasterKey = key === 'IUH-ADMIN-VIP-2026' || key.startsWith('IUH-DEV-');
+  if (!isMasterKey && !mssv) {
     alert('Vui lòng nhập Mã số sinh viên (MSSV) để gắn bản quyền với tài khoản của bạn!');
     if (elements.inputLicenseMssv) elements.inputLicenseMssv.focus();
     return;
