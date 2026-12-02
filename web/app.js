@@ -124,7 +124,8 @@ let appState = {
   registeredCount: 0,
   logs: [],
   activities: [],
-  hasLoadedAdminKeys: false
+  hasLoadedAdminKeys: false,
+  lastRenderedActHash: ''
 };
 
 // DOM Elements
@@ -283,7 +284,8 @@ async function fetchCaptcha() {
         elements.inputCookie.value = data.phpsessid;
       }
     } else {
-      elements.captchaLoader.textContent = 'Lỗi captcha';
+      console.error('Captcha error:', data.error);
+      elements.captchaLoader.textContent = data.error ? `Lỗi: ${data.error}` : 'Lỗi captcha';
     }
   } catch (err) {
     elements.captchaLoader.textContent = 'Mất kết nối';
@@ -1005,6 +1007,15 @@ async function startPollingLoop() {
       // Update License Status
       if (data.license) {
         updateLicenseUI(data.license);
+      }
+
+      // Tự động đồng bộ danh sách hoạt động thời gian thực từ Scanner chạy ngầm
+      if (data.latest_activities && data.latest_activities.length > 0) {
+        const actHash = data.latest_activities.map(a => `${a.id}_${a.slot}_${a.has_slot}`).join('|');
+        if (appState.lastRenderedActHash !== actHash) {
+          appState.lastRenderedActHash = actHash;
+          renderActivities(data.latest_activities);
+        }
       }
 
       // Update Realtime Logs

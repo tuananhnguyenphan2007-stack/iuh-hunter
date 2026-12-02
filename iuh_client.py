@@ -17,7 +17,7 @@ from typing import Optional, Dict, Any, List, Tuple
 class IUHClient:
     BASE_URL = "https://doantn.iuh.edu.vn"
     LOGIN_URL = f"{BASE_URL}/login.html"
-    CAPTCHA_URL = f"{BASE_URL}/components/com_contact/captcha.php"
+    CAPTCHA_URL = f"{BASE_URL}/captcha/captcha.php"
     HOME_URL = f"{BASE_URL}/doanvien.html"
 
     def __init__(self, phpsessid: Optional[str] = None):
@@ -41,6 +41,7 @@ class IUHClient:
         self.is_logged_in = False
         self.user_info: Dict[str, str] = {}
         self.last_check_time = 0.0
+        self.csrf_token: Optional[str] = None
 
         if phpsessid:
             self.set_session_cookie(phpsessid)
@@ -105,20 +106,42 @@ class IUHClient:
         except Exception as e:
             return 500, url, f"Error: {e}"
 
+    def _extract_csrf_token(self, html: str) -> Optional[str]:
+        """Trích xuất giá trị input hidden name='csrf' từ trang đăng nhập"""
+        m = re.search(r'<input[^>]*name=["\']csrf["\'][^>]*value=["\']([^"\']+)["\']', html, re.I)
+        if not m:
+            m = re.search(r'<input[^>]*value=["\']([^"\']+)["\'][^>]*name=["\']csrf["\']', html, re.I)
+        return m.group(1).strip() if m else None
+
     def get_captcha_base64(self) -> Dict[str, Any]:
-        """Tải ảnh Captcha mới nhất và trả về định dạng base64 kèm cookie session"""
+        """Tải trang đăng nhập để lấy CSRF + session cookie, sau đó tải ảnh Captcha mới nhất"""
         try:
+            # 1. Truy cập trang login.html trước để khởi tạo PHPSESSID và lấy CSRF token
+            status, _, login_html = self._request(self.LOGIN_URL, method="GET")
+            if status == 200 and login_html:
+                token = self._extract_csrf_token(login_html)
+                if token:
+                    self.csrf_token = token
+
+            # 2. Tải ảnh captcha trên cùng phiên cookie (kèm rnd tránh cache)
             req_headers = {
                 "User-Agent": self.user_agent,
                 "Referer": self.LOGIN_URL
             }
-            req = urllib.request.Request(self.CAPTCHA_URL, headers=req_headers)
+            captcha_url = f"{self.CAPTCHA_URL}?rnd={int(time.time() * 1000)}"
+            req = urllib.request.Request(captcha_url, headers=req_headers)
             with self.opener.open(req, timeout=10) as resp:
+                content_type = resp.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
                 img_bytes = resp.read()
+                if not content_type.startswith("image/") or len(img_bytes) < 100:
+                    return {
+                        "success": False,
+                        "error": f"Phản hồi captcha không phải ảnh hợp lệ ({content_type})."
+                    }
                 b64_str = base64.b64encode(img_bytes).decode('utf-8')
                 return {
                     "success": True,
-                    "captcha_b64": f"data:image/png;base64,{b64_str}",
+                    "captcha_b64": f"data:{content_type};base64,{b64_str}",
                     "phpsessid": self.get_current_phpsessid()
                 }
         except Exception as e:
@@ -135,6 +158,9 @@ class IUHClient:
             "security_code": security_code.strip(),
             "btLogin": "Đăng nhập"
         }
+        if self.csrf_token:
+            data["csrf"] = self.csrf_token
+
         headers = {
             "Referer": self.LOGIN_URL,
             "Origin": self.BASE_URL
@@ -142,7 +168,7 @@ class IUHClient:
 
         status, final_url, content = self._request(self.LOGIN_URL, method="POST", data=data, headers=headers)
 
-        if "Captcha không hợp lệ" in content:
+        if "Captcha không hợp lệ" in content or ("Mã xác nhận" in content and "không" in content):
             self.is_logged_in = False
             return {"success": False, "error": "Mã bảo mật (Captcha) không chính xác, vui lòng thử lại."}
         
