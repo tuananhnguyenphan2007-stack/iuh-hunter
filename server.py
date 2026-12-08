@@ -440,6 +440,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def handle_api_get(self, path: str, query: Dict[str, Any]):
         sid, did, session = self.get_session_info()
+        session.license_mgr.ensure_admin_for_mssv(session.client.user_info.get("mssv", ""), client_hwid=did)
 
         if path == "/api/status":
             self.send_json(session.get_status())
@@ -453,6 +454,8 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         elif path == "/api/session/check":
             res = session.client.check_session()
+            if session.license_mgr.ensure_admin_for_mssv(session.client.user_info.get("mssv", ""), client_hwid=did):
+                session_mgr.save_sessions()
             self.send_json(res)
 
         elif path == "/api/activities":
@@ -506,6 +509,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def handle_api_post(self, path: str, body: Dict[str, Any]):
         sid, did, session = self.get_session_info()
+        session.license_mgr.ensure_admin_for_mssv(session.client.user_info.get("mssv", ""), client_hwid=did)
 
         if path == "/api/login":
             mssv = body.get("mssv", "")
@@ -515,6 +519,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             if res.get("success"):
                 session.scanner.log(f"Đăng nhập thành công tài khoản: {mssv}", "success")
                 session.config["phpsessid"] = session.client.get_current_phpsessid() or ""
+                if session.license_mgr.ensure_admin_for_mssv(session.client.user_info.get("mssv") or mssv, client_hwid=did):
+                    session.scanner.log(f"👑 Tự động kích hoạt quyền Admin Master cho MSSV {mssv}", "success")
                 session_mgr.save_sessions()
             else:
                 session.scanner.log(f"Đăng nhập thất bại: {res.get('error')}", "warning")
@@ -530,6 +536,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             check = session.client.check_session()
             session.scanner.log(f"Đã cập nhật PHPSESSID: {phpsessid[:10]}...", "info")
             session.config["phpsessid"] = phpsessid
+            if session.license_mgr.ensure_admin_for_mssv(session.client.user_info.get("mssv", ""), client_hwid=did):
+                session.scanner.log(f"👑 Tự động kích hoạt quyền Admin Master cho MSSV {session.client.user_info.get('mssv')}", "success")
             session_mgr.save_sessions()
             self.send_json({
                 "success": True,

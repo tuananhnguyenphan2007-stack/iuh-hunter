@@ -20,6 +20,9 @@ LICENSE_CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "l
 # URL Google Apps Script Web App mặc định (người quản trị cấu hình vào config.json hoặc biến môi trường)
 DEFAULT_APPS_SCRIPT_URL = ""
 
+# Danh sách MSSV Admin cố định (luôn tự động kích hoạt quyền Admin Master vĩnh viễn)
+ADMIN_MSSV_LIST = {"25635931"}
+
 
 class LicenseManager:
     def __init__(self, api_url: Optional[str] = None, cache_file: Optional[str] = LICENSE_CACHE_FILE):
@@ -214,8 +217,37 @@ class LicenseManager:
             "status_text": "🟢 Bản quyền hợp lệ"
         }
 
+    def ensure_admin_for_mssv(self, mssv: str, client_hwid: str = "") -> bool:
+        """Tự động cấp quyền Admin Master vĩnh viễn nếu MSSV thuộc danh sách ADMIN_MSSV_LIST"""
+        clean_mssv = (mssv or "").strip()
+        if clean_mssv not in ADMIN_MSSV_LIST:
+            return False
+        if (
+            self.cached_license.get("is_licensed")
+            and self.cached_license.get("key") == "IUH-ADMIN-VIP-2026"
+        ):
+            return True
+        hwid = client_hwid.strip().upper() if client_hwid else self.get_hardware_id()
+        lic_data = {
+            "is_licensed": True,
+            "key": "IUH-ADMIN-VIP-2026",
+            "hwid": hwid,
+            "mssv": "ALL",
+            "customer_name": f"Admin Master ({clean_mssv})",
+            "type": "Admin Master Key",
+            "plan_type": "Admin Master Key",
+            "expires_at": "2099-12-31",
+            "activated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "last_verified": time.time()
+        }
+        self._save_cached_license(lic_data)
+        return True
+
     def is_valid_to_run(self, current_mssv: str = "", client_hwid: str = "") -> bool:
         """Kiểm tra nhanh xem bot có đủ điều kiện để bắt đầu săn slot không"""
+        if self.ensure_admin_for_mssv(current_mssv, client_hwid=client_hwid):
+            return True
+
         status = self.get_license_status(client_hwid=client_hwid)
         if not status.get("is_licensed"):
             return False

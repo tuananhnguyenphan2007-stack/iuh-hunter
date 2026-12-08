@@ -676,6 +676,8 @@ async function handleLogin() {
       sfx.playSuccess();
       alert(`🎉 Đăng nhập thành công! MSSV: ${mssv}`);
       fetchActivitiesList();
+      checkLicenseStatus();
+      loadInitialConfig();
     } else {
       alert(`⚠️ ${data.error || 'Đăng nhập thất bại'}`);
       fetchCaptcha();
@@ -712,6 +714,8 @@ async function handleSaveCookie() {
       sfx.playSuccess();
       alert(`✅ Đã lưu cookie! Phiên hợp lệ: ${userLabel}`);
       fetchActivitiesList();
+      checkLicenseStatus();
+      loadInitialConfig();
     } else {
       updateSessionUI(false, 'Chưa xác thực');
       alert('⚠️ Cookie chưa hợp lệ hoặc đã hết hạn trên portal IUH.');
@@ -732,6 +736,8 @@ async function checkSessionStatus() {
     updateSessionUI(data.logged_in, userLabel);
     if (data.logged_in) {
       fetchActivitiesList();
+      checkLicenseStatus();
+      loadInitialConfig();
     }
   } catch (e) {
     updateSessionUI(false, 'Mất kết nối');
@@ -976,6 +982,8 @@ window.quickRegister = async function(regUrl, actId) {
       sfx.playSuccess();
       alert(`🎉 ${data.message || 'Gửi yêu cầu đăng ký thành công!'}`);
       fetchActivitiesList();
+      checkLicenseStatus();
+      loadInitialConfig();
     } else {
       alert(`⚠️ ${data.error || data.message || 'Đăng ký chưa thành công'}`);
     }

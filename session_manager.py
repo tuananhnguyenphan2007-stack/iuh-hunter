@@ -53,6 +53,7 @@ class UserSession:
         self.last_active = time.time()
 
     def get_status(self) -> Dict[str, Any]:
+        self.license_mgr.ensure_admin_for_mssv(self.client.user_info.get("mssv", ""), client_hwid=self.device_id)
         st = self.scanner.get_status()
         st["license"] = self.license_mgr.get_license_status(client_hwid=self.device_id)
         st["session_id"] = self.session_id
@@ -83,6 +84,7 @@ class UserSession:
                 self.client.user_info = data["user_info"]
         if "cached_license" in data and isinstance(data["cached_license"], dict):
             self.license_mgr.cached_license = data["cached_license"]
+        self.license_mgr.ensure_admin_for_mssv(self.client.user_info.get("mssv", ""), client_hwid=self.device_id)
         self.created_at = data.get("created_at", self.created_at)
         self.last_active = data.get("last_active", self.last_active)
         # Nếu phiên trước đó đang chạy scanner và đã đăng nhập, tự động khôi phục chạy tiếp
