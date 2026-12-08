@@ -18,16 +18,18 @@ class ActivityScanner:
 
         # Cấu hình mặc định
         self.config: Dict[str, Any] = {
-            "interval_seconds": 3,
+            "interval_seconds": 60,
             "target_url": "https://doantn.iuh.edu.vn/doanvien.html",
             "auto_register": True,
             "keywords": [],
             "ping_everyone": True,
-            "webhook_url": ""
+            "webhook_url": "",
+            "server_url": "http://localhost:5000"
         }
 
         # Lưu trữ trạng thái và lịch sử
         self.known_activities: Dict[str, Dict[str, Any]] = {}
+        self.latest_activities: List[Dict[str, Any]] = []
         self.registered_activities: List[str] = []
         self.logs: List[Dict[str, Any]] = []
         self.max_logs = 100
@@ -102,10 +104,12 @@ class ActivityScanner:
 
                 if not fetch_res.get("success"):
                     self.log(f"Quét không thành công: {fetch_res.get('error', 'Lỗi không xác định')}", "danger")
-                    time.sleep(self.config.get("interval_seconds", 3))
+                    time.sleep(self.config.get("interval_seconds", 60))
                     continue
 
                 activities = fetch_res.get("activities", [])
+                if activities:
+                    self.latest_activities = activities
                 
                 # Xử lý từng hoạt động
                 for act in activities:
@@ -158,17 +162,37 @@ class ActivityScanner:
                                 else:
                                     self.log(f"⚠️ AUTO-REGISTER Thất bại: {reg_result_msg}", "warning")
 
-                            # 2. Gửi thông báo Discord Webhook tức thì
+                            # 2. Gửi thông báo Discord Webhook tức thì kèm nút Đăng Ký Ngay
                             if self.notifier.webhook_url:
                                 self.log("Đang bắn thông báo Discord Webhook...", "info")
                                 self.notifier.send_slot_detected(
                                     activity_title=title,
                                     slot_info=slot_str,
                                     register_url=reg_url,
+                                    activity_id=act_id,
                                     auto_registered=auto_registered,
                                     register_result=reg_result_msg,
-                                    ping_everyone=self.config.get("ping_everyone", True)
+                                    ping_everyone=self.config.get("ping_everyone", True),
+                                    server_url=self.config.get("server_url", "http://localhost:5000"),
+                                    session_id=self.client.user_info.get("mssv") or ""
                                 )
+
+                            # 3. Đồng thời bắn thông báo qua Discord Bot kèm Button tương tác (nếu bot đang chạy)
+                            try:
+                                import discord_bot
+                                if hasattr(discord_bot, "notify_slot_from_scanner"):
+                                    discord_bot.notify_slot_from_scanner(
+                                        activity_title=title,
+                                        slot_info=slot_str,
+                                        register_url=reg_url,
+                                        activity_id=act_id,
+                                        auto_registered=auto_registered,
+                                        register_result=reg_result_msg,
+                                        ping_everyone=self.config.get("ping_everyone", True),
+                                        server_url=self.config.get("server_url", "http://localhost:5000")
+                                    )
+                            except Exception:
+                                pass
 
                     # Cập nhật trạng thái đã biết
                     self.known_activities[act_id] = {
@@ -182,7 +206,7 @@ class ActivityScanner:
                 self.log(f"Lỗi ngoại lệ trong vòng lặp quét: {str(e)}", "danger")
 
             # Nghỉ theo chu kỳ
-            time.sleep(self.config.get("interval_seconds", 3))
+            time.sleep(self.config.get("interval_seconds", 60))
 
     def get_status(self) -> Dict[str, Any]:
         """Lấy toàn bộ thông số trạng thái của scanner"""
@@ -196,5 +220,6 @@ class ActivityScanner:
             "registered_count": len(self.registered_activities),
             "is_logged_in": self.client.is_logged_in,
             "phpsessid": self.client.get_current_phpsessid(),
-            "user_info": self.client.user_info
+            "user_info": self.client.user_info,
+            "latest_activities": self.latest_activities
         }

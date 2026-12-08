@@ -24,7 +24,7 @@ def main():
 
     cfg = {
         "webhook_url": "",
-        "interval_seconds": 3,
+        "interval_seconds": 60,
         "target_url": "https://doantn.iuh.edu.vn/home.html",
         "auto_register": True,
         "keywords": [],

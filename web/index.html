@@ -71,7 +71,7 @@
         <div class="metric-body">
           <div class="metric-label">Số Lần Đã Quét</div>
           <div class="metric-value" id="statScanCount">0</div>
-          <div class="metric-caption" id="statScanSpeed">Chu kỳ: 3s</div>
+          <div class="metric-caption" id="statScanSpeed">Chu kỳ: 60s</div>
         </div>
       </div>
 
@@ -370,13 +370,14 @@
             <div class="form-group">
               <div class="flex-between">
                 <label for="rangeInterval">Tốc độ quét liên tục:</label>
-                <span class="badge badge-accent" id="lblInterval">3 giây / lần</span>
+                <span class="badge badge-accent" id="lblInterval">60 giây / lần</span>
               </div>
-              <input type="range" id="rangeInterval" min="1" max="15" value="3" step="1" class="slider-input">
+              <input type="range" id="rangeInterval" min="1" max="60" value="60" step="1" class="slider-input">
               <div class="slider-ticks">
-                <span>1s (Cực nhanh)</span>
-                <span>3s (Khuyên dùng)</span>
-                <span>10s</span>
+                <span>1s</span>
+                <span>15s</span>
+                <span>30s</span>
+                <span>60s (Khuyên dùng)</span>
               </div>
             </div>
 

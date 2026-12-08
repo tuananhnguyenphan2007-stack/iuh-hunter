@@ -28,7 +28,7 @@ class UserSession:
         self.device_id = device_id
         self.config: Dict[str, Any] = {
             "webhook_url": default_webhook_url,
-            "interval_seconds": 3,
+            "interval_seconds": 60,
             "target_url": "https://doantn.iuh.edu.vn/doanvien.html",
             "auto_register": True,
             "keywords": [],
